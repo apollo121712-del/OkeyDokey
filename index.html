@@ -1,0 +1,2119 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="오키도키" />
+  <meta name="theme-color" content="#FFF8E7" />
+  <link id="pwa-favicon" rel="icon" type="image/png" href="" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <title>오키도키 - 우리 가족 메신저</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            oki: {
+              cream: '#FFFDF8',
+              warm: '#FFF8E7',
+              yellow: '#FEE500',
+              yellowDark: '#F2D600',
+              brown: '#3B1E1E',
+              coral: '#FF6B6B',
+              chatbg: '#BACEE0',
+              sky: '#EBF5FF'
+            }
+          },
+          fontFamily: {
+            sans: ['"Pretendard"', '"Apple SD Gothic Neo"', '"Malgun Gothic"', '"Inter"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --app-height: 100dvh;
+      --extra-bottom-pad: 24px;
+    }
+
+    /* Mobile viewport height fix (synced with window.visualViewport) */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: var(--app-height, 100dvh);
+      overflow: hidden;
+      background-color: #EAE6DF;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* Fixed Mobile App Shell to prevent overflow behind system bars */
+    #app-shell {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 430px;
+      height: var(--app-height, 100dvh);
+      background-color: #FFFDF8;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+    }
+
+    @media (max-width: 430px) {
+      #app-shell {
+        left: 0;
+        transform: none;
+        max-width: 100%;
+        box-shadow: none;
+      }
+    }
+
+    /* Hide scrollbar cleanly while keeping scroll smooth */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Safe area padding helpers (Android WebView/APK & iOS notch/home bar safe) */
+    .safe-top {
+      padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    }
+    .safe-bottom {
+      padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--extra-bottom-pad, 24px)) + 8px);
+    }
+    .safe-bottom-nav {
+      padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--extra-bottom-pad, 24px)) + 8px);
+    }
+
+    /* Chat bubble tail polish */
+    .bubble-me {
+      background-color: #FEE500;
+      color: #291B1B;
+      border-radius: 16px 4px 16px 16px;
+    }
+    .bubble-other {
+      background-color: #FFFFFF;
+      color: #1F2937;
+      border-radius: 4px 16px 16px 16px;
+    }
+
+    /* Subtle fade/slide transitions */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.2s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+
+    <!-- ==================== 1. ONBOARDING / LOGIN OVERLAY (z-50) ==================== -->
+    <div id="onboarding-view" class="absolute inset-0 z-50 bg-oki-warm flex flex-col overflow-y-auto no-scrollbar">
+      <!-- Step 1: Family Entry Code -->
+      <div id="onboard-step-1" class="flex-1 flex flex-col justify-between p-6 min-h-full">
+        <div class="pt-8 flex flex-col items-center text-center">
+          <div class="w-28 h-28 rounded-[30px] overflow-hidden shadow-lg border-2 border-amber-200 bg-[#FFF8DC] mb-4 flex items-center justify-center">
+            <img id="onboard-app-icon" src="" alt="오키도키 앱 아이콘" class="w-full h-full object-cover" />
+          </div>
+          <h1 class="text-2xl font-extrabold text-stone-900 tracking-tight">오키도키</h1>
+          <p class="text-sm text-stone-500 mt-1">우리 가족만의 따뜻한 비밀 메신저</p>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 shadow-sm border border-amber-200/70 space-y-4 my-6">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="input-entry-code" class="text-xs font-bold text-stone-700">가족 입장 코드</label>
+              <button type="button" id="btn-autofill-code" class="text-[11px] font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-full transition">
+                코드 자동입력
+              </button>
+            </div>
+            <input id="input-entry-code" type="text" autocomplete="off" placeholder="예: okidoki2026"
+              class="w-full px-4 py-3.5 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-semibold text-stone-800 focus:outline-none focus:border-amber-400 focus:bg-white transition" />
+            <p id="entry-code-error" class="hidden text-xs font-semibold text-oki-coral mt-1.5">
+              입장 코드가 일치하지 않습니다. (기본 코드: okidoki2026)
+            </p>
+          </div>
+
+          <button type="button" id="btn-verify-code"
+            class="w-full py-3.5 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm shadow-sm active:scale-[0.98] transition">
+            입장하기
+          </button>
+
+          <div class="relative flex items-center py-1">
+            <div class="flex-grow border-t border-stone-200"></div>
+            <span class="flex-shrink mx-3 text-[11px] font-semibold text-stone-400">또는</span>
+            <div class="flex-grow border-t border-stone-200"></div>
+          </div>
+
+          <button type="button" id="btn-quick-demo"
+            class="w-full py-3 rounded-2xl bg-stone-800 hover:bg-stone-900 text-white font-bold text-xs shadow-sm active:scale-[0.98] transition">
+            ⚡ 빠른 체험으로 바로 입장 (나 / 김지훈)
+          </button>
+        </div>
+
+        <p class="text-center text-[11px] text-stone-400 pb-4">
+          가족 20여 명이 함께 쓰는 프라이빗 공간 · 기본 코드: <span class="font-bold text-stone-600">okidoki2026</span>
+        </p>
+      </div>
+
+      <!-- Step 2: Existing Member Login OR New Member Register -->
+      <div id="onboard-step-2" class="hidden flex-1 flex flex-col p-5 min-h-full">
+        <div class="flex items-center justify-between mb-4">
+          <button type="button" id="btn-back-step1" class="text-sm font-bold text-stone-600 px-2 py-1 rounded-xl hover:bg-amber-100/60">
+            ← 뒤로
+          </button>
+          <span class="text-xs font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">가족 인증 완료</span>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="grid grid-cols-2 gap-1.5 bg-amber-100/70 p-1 rounded-2xl mb-4">
+          <button type="button" id="tab-login-existing" class="py-2.5 rounded-xl text-xs font-extrabold bg-white text-stone-900 shadow-sm transition">
+            기존 가족 로그인
+          </button>
+          <button type="button" id="tab-register-new" class="py-2.5 rounded-xl text-xs font-bold text-stone-500 transition">
+            신규 가족 가입
+          </button>
+        </div>
+
+        <!-- Existing Member Login Panel -->
+        <div id="panel-login-existing" class="bg-white rounded-3xl p-5 shadow-sm border border-amber-200/60 space-y-4">
+          <div>
+            <label for="select-login-member" class="block text-xs font-bold text-stone-700 mb-1.5">내 이름 선택</label>
+            <select id="select-login-member"
+              class="w-full px-3.5 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-semibold text-stone-800 focus:outline-none focus:border-amber-400">
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="input-login-pin" class="text-xs font-bold text-stone-700">4자리 비밀번호 (PIN)</label>
+              <span class="text-[11px] text-stone-400">샘플 계정 기본값: 1234</span>
+            </div>
+            <input id="input-login-pin" type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리 입력"
+              class="w-full px-4 py-3.5 rounded-2xl bg-stone-50 border border-stone-200 text-center text-lg tracking-[0.5em] font-extrabold text-stone-800 focus:outline-none focus:border-amber-400" />
+            <p id="login-pin-error" class="hidden text-xs font-semibold text-oki-coral mt-1.5 text-center">
+              비밀번호가 맞지 않습니다. 다시 확인해 주세요.
+            </p>
+          </div>
+
+          <button type="button" id="btn-submit-login"
+            class="w-full py-3.5 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm shadow-sm active:scale-[0.98] transition">
+            오키도키 로그인
+          </button>
+        </div>
+
+        <!-- New Member Register Panel -->
+        <form id="panel-register-new" class="hidden bg-white rounded-3xl p-5 shadow-sm border border-amber-200/60 space-y-3.5 pb-6">
+          <div class="flex items-center gap-3">
+            <div id="reg-avatar-preview" class="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-2xl overflow-hidden shrink-0">
+              😊
+            </div>
+            <div class="flex-1">
+              <label for="reg-photo-input" class="inline-block px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 cursor-pointer">
+                프로필 사진 선택
+              </label>
+              <input id="reg-photo-input" type="file" accept="image/*" class="hidden" />
+              <p class="text-[11px] text-stone-400 mt-1">사진을 올리지 않으면 귀여운 기본 아이콘이 적용돼요.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">이름 *</label>
+              <input id="reg-name" type="text" required placeholder="예: 김민지"
+                class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">가족 호칭</label>
+              <input id="reg-role" type="text" placeholder="예: 둘째 딸, 조카"
+                class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">전화번호</label>
+              <input id="reg-phone" type="tel" placeholder="010-0000-0000"
+                class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">생일</label>
+              <input id="reg-birthday" type="date"
+                class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <!-- Multiple Anniversaries in Registration -->
+          <div class="bg-stone-50 rounded-2xl p-3 border border-stone-200/80 space-y-2">
+            <label class="block text-xs font-bold text-stone-700">기념일 (여러 개 추가 가능)</label>
+            <div id="reg-anniv-list" class="space-y-1.5"></div>
+            <div class="flex gap-1.5">
+              <input id="reg-anniv-title" type="text" placeholder="예: 결혼기념일"
+                class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-amber-400" />
+              <input id="reg-anniv-date" type="date"
+                class="w-[122px] px-2 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-amber-400" />
+              <button type="button" id="btn-reg-add-anniv"
+                class="px-3 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 text-oki-brown text-xs font-extrabold shrink-0">
+                + 추가
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">받고 싶은 선물</label>
+            <input id="reg-gift" type="text" placeholder="예: 무선 이어폰, 맛있는 케이크"
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">선물 쇼핑몰 링크 (선택)</label>
+            <input id="reg-gift-url" type="url" placeholder="https://..."
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">4자리 로그인 비밀번호 (PIN) *</label>
+            <input id="reg-pin" type="password" inputmode="numeric" maxlength="4" required placeholder="숫자 4자리 설정"
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold tracking-widest focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <button type="submit"
+            class="w-full py-3.5 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm shadow-sm active:scale-[0.98] transition">
+            가족 등록하고 시작하기
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== 2. MAIN APP SHELL (Header + Tab Content + Bottom Nav) ==================== -->
+    <div id="main-app" class="flex-1 flex flex-col min-h-0 overflow-hidden bg-oki-cream">
+      <!-- Top Header -->
+      <header id="main-header" class="flex-shrink-0 px-4 pb-3.5 safe-top bg-white/95 backdrop-blur border-b border-stone-200/70 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h2 id="header-title" class="text-lg font-extrabold text-stone-900 tracking-tight">친구</h2>
+          <span id="header-badge" class="text-xs font-bold text-stone-400">18</span>
+        </div>
+        <div id="header-actions" class="flex items-center gap-2"></div>
+      </header>
+
+      <!-- Scrollable Tab Content Area -->
+      <main id="tab-content" class="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+
+        <!-- TAB 1: FRIENDS -->
+        <section id="view-friends" class="p-4 space-y-5 pb-8">
+          <!-- Search Bar -->
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 text-sm">🔍</span>
+            <input id="friend-search" type="text" placeholder="가족 이름, 호칭으로 검색..."
+              class="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-stone-100/90 text-sm text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-300 focus:bg-white transition" />
+          </div>
+
+          <!-- Upcoming Birthdays & Anniversaries (30 Days) -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-extrabold text-stone-500">🎂 다가오는 생일 · 기념일 (30일 이내)</h3>
+              <span id="upcoming-count" class="text-[11px] font-bold text-oki-coral"></span>
+            </div>
+            <div id="upcoming-events-strip" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+          </div>
+
+          <!-- Recently Updated Profiles -->
+          <div id="updated-profiles-section">
+            <h3 class="text-xs font-extrabold text-stone-500 mb-2">✨ 프로필 업데이트한 가족</h3>
+            <div id="updated-profiles-strip" class="flex gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+          </div>
+
+          <!-- My Profile Quick Card -->
+          <div id="my-profile-summary"></div>
+
+          <!-- Family Member List -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-extrabold text-stone-500">👨‍👩‍👧‍👦 우리 가족 리스트</h3>
+              <span id="friends-list-count" class="text-[11px] font-semibold text-stone-400"></span>
+            </div>
+            <div id="friends-list" class="space-y-1.5"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: CHATS (MESSENGER LIST) -->
+        <section id="view-chats" class="hidden p-3 space-y-2 pb-8">
+          <div id="chat-room-list" class="space-y-1.5"></div>
+        </section>
+
+        <!-- TAB 3: NOTICES & POLLS -->
+        <section id="view-board" class="hidden p-4 space-y-5 pb-8">
+          <!-- Sub-tabs: Notices / Polls -->
+          <div class="grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-2xl">
+            <button type="button" id="subtab-notices" class="py-2 rounded-xl text-xs font-extrabold bg-white text-stone-900 shadow-sm transition">
+              📢 가족 공지사항
+            </button>
+            <button type="button" id="subtab-polls" class="py-2 rounded-xl text-xs font-bold text-stone-500 transition">
+              📊 가족 투표
+            </button>
+          </div>
+
+          <!-- Notices List -->
+          <div id="notices-container" class="space-y-3"></div>
+
+          <!-- Polls List -->
+          <div id="polls-container" class="hidden space-y-3"></div>
+        </section>
+
+        <!-- TAB 4: FAMILY ALBUM -->
+        <section id="view-album" class="hidden p-3 space-y-3 pb-8">
+          <div class="flex items-center justify-between px-1">
+            <p class="text-xs font-bold text-stone-500">채팅방에 보낸 사진도 자동으로 모여요 📸</p>
+            <label for="album-upload-input" class="px-3 py-1.5 rounded-xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown text-xs font-extrabold cursor-pointer shadow-sm active:scale-95 transition">
+              + 사진 올리기
+            </label>
+            <input id="album-upload-input" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div id="album-grid" class="grid grid-cols-3 gap-1.5"></div>
+        </section>
+
+        <!-- TAB 5: PROFILE MANAGEMENT -->
+        <section id="view-profile" class="hidden p-4 space-y-4 pb-10">
+          <form id="profile-edit-form" class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-3.5">
+            <div class="flex items-center gap-3.5">
+              <div id="prof-avatar-preview" class="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-2xl overflow-hidden shrink-0"></div>
+              <div class="flex-1 min-w-0">
+                <p id="prof-display-name" class="text-base font-extrabold text-stone-900 truncate"></p>
+                <label for="prof-photo-input" class="inline-block mt-1 px-3 py-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 cursor-pointer">
+                  사진 변경
+                </label>
+                <input id="prof-photo-input" type="file" accept="image/*" class="hidden" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-stone-600 mb-1">이름</label>
+                <input id="prof-name" type="text" required class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-stone-600 mb-1">호칭 / 상태메시지</label>
+                <input id="prof-status" type="text" placeholder="오늘도 화이팅!" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-stone-600 mb-1">전화번호</label>
+                <input id="prof-phone" type="tel" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-stone-600 mb-1">생일</label>
+                <input id="prof-birthday" type="date" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+              </div>
+            </div>
+
+            <!-- Multiple Anniversaries Editor -->
+            <div class="bg-stone-50 rounded-2xl p-3 border border-stone-200/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-stone-700">🎉 내 기념일 관리 (여러 개 등록)</label>
+              </div>
+              <div id="prof-anniv-list" class="space-y-1.5"></div>
+              <div class="flex gap-1.5 pt-1">
+                <input id="prof-anniv-title" type="text" placeholder="기념일 이름"
+                  class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-amber-400" />
+                <input id="prof-anniv-date" type="date"
+                  class="w-[122px] px-2 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-amber-400" />
+                <button type="button" id="btn-prof-add-anniv"
+                  class="px-3 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 text-oki-brown text-xs font-extrabold shrink-0">
+                  + 추가
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-stone-600 mb-1">🎁 받고 싶은 선물</label>
+              <input id="prof-gift" type="text" placeholder="예: 따뜻한 머플러, 커피 쿠폰"
+                class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-stone-600 mb-1">🔗 선물 쇼핑몰 링크 (선택)</label>
+              <input id="prof-gift-url" type="url" placeholder="https://..."
+                class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+
+            <button type="submit"
+              class="w-full py-3.5 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm shadow-sm active:scale-[0.98] transition">
+              프로필 저장하기
+            </button>
+          </form>
+
+          <!-- Family Invite Code -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-extrabold text-stone-800">🔑 가족 초대 코드</p>
+              <p class="text-xs text-stone-500 mt-0.5">입장 코드: <span class="font-bold text-stone-800">okidoki2026</span></p>
+            </div>
+            <button type="button" id="btn-copy-invite"
+              class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold transition">
+              코드 복사
+            </button>
+          </div>
+
+          <!-- Bottom Bar Safe Padding Adjuster -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-2.5">
+            <div>
+              <p class="text-xs font-extrabold text-stone-800">📱 하단 메뉴 여백 조절</p>
+              <p class="text-[11px] text-stone-400 mt-0.5">폰 하단 버튼/제스처 바에 메뉴가 가리면 여백을 키워보세요</p>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 bg-stone-100 p-1 rounded-2xl">
+              <button type="button" data-pad-mode="default" class="pad-mode-btn py-2 rounded-xl text-xs font-bold transition">기본 (24px)</button>
+              <button type="button" data-pad-mode="roomy" class="pad-mode-btn py-2 rounded-xl text-xs font-bold transition">넉넉하게 (42px)</button>
+              <button type="button" data-pad-mode="max" class="pad-mode-btn py-2 rounded-xl text-xs font-bold transition">최대 (60px)</button>
+            </div>
+          </div>
+
+          <!-- PWA App Icon Preview & Download -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-xs font-extrabold text-stone-800">🐰🐱 앱 아이콘 미리보기 & 저장</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">우사기 & 하치와레 스타일 오키도키 전용 아이콘</p>
+              </div>
+              <button type="button" id="btn-reset-app-icon" class="hidden text-[11px] font-bold text-oki-coral hover:underline">
+                기본 복원
+              </button>
+            </div>
+            <div class="flex items-center gap-3.5">
+              <div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-200 shadow-sm bg-[#FFF8DC] shrink-0">
+                <img id="profile-app-icon-preview" src="" alt="앱 아이콘 미리보기" class="w-full h-full object-cover" />
+              </div>
+              <div class="flex-1 flex flex-col gap-1.5">
+                <button type="button" id="btn-download-app-icon"
+                  class="w-full py-2 px-3 rounded-xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown text-xs font-extrabold shadow-sm transition active:scale-[0.98]">
+                  icon.png 다운로드
+                </button>
+                <label for="input-custom-app-icon"
+                  class="w-full py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold text-center cursor-pointer transition">
+                  내 사진으로 미리보기
+                </label>
+                <input id="input-custom-app-icon" type="file" accept="image/*" class="hidden" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin PIN Reset -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-2.5">
+            <button type="button" id="btn-toggle-admin-pin" class="w-full flex items-center justify-between text-left">
+              <div>
+                <p class="text-xs font-extrabold text-stone-800">🛡️ 방장 관리: 가족 PIN 초기화</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">비밀번호를 잊어버린 가족의 PIN을 0000으로 초기화</p>
+              </div>
+              <span class="text-stone-400 text-xs font-bold">열기 ▾</span>
+            </button>
+            <div id="admin-pin-panel" class="hidden pt-2 border-t border-stone-100 space-y-2">
+              <select id="admin-pin-select" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-800"></select>
+              <button type="button" id="btn-do-reset-pin"
+                class="w-full py-2.5 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold transition">
+                선택한 가족 PIN을 0000으로 초기화
+              </button>
+            </div>
+          </div>
+
+          <!-- Logout & Reset Demo -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" id="btn-logout"
+              class="py-3 rounded-2xl bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold text-xs transition">
+              로그아웃
+            </button>
+            <button type="button" id="btn-reset-all-data"
+              class="py-3 rounded-2xl bg-red-50 hover:bg-red-100 text-oki-coral font-bold text-xs border border-red-200/60 transition">
+              샘플 데이터 초기화
+            </button>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Bottom Navigation Bar (5 Tabs) -->
+      <nav id="bottom-nav" class="flex-shrink-0 bg-white border-t border-stone-200/80 grid grid-cols-5 pt-1.5 safe-bottom-nav">
+        <button type="button" data-tab="friends" class="nav-btn flex flex-col items-center justify-center py-1 text-oki-brown">
+          <span class="text-xl leading-none">👥</span>
+          <span class="text-[10px] font-extrabold mt-1">친구</span>
+        </button>
+        <button type="button" data-tab="chats" class="nav-btn relative flex flex-col items-center justify-center py-1 text-stone-400">
+          <span class="text-xl leading-none">💬</span>
+          <span id="nav-unread-badge" class="hidden absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-oki-coral text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
+          <span class="text-[10px] font-bold mt-1">대화</span>
+        </button>
+        <button type="button" data-tab="board" class="nav-btn flex flex-col items-center justify-center py-1 text-stone-400">
+          <span class="text-xl leading-none">📢</span>
+          <span class="text-[10px] font-bold mt-1">공지·투표</span>
+        </button>
+        <button type="button" data-tab="album" class="nav-btn flex flex-col items-center justify-center py-1 text-stone-400">
+          <span class="text-xl leading-none">🖼️</span>
+          <span class="text-[10px] font-bold mt-1">사진첩</span>
+        </button>
+        <button type="button" data-tab="profile" class="nav-btn flex flex-col items-center justify-center py-1 text-stone-400">
+          <span class="text-xl leading-none">⚙️</span>
+          <span class="text-[10px] font-bold mt-1">프로필</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== 3. CHAT ROOM FULL-SCREEN OVERLAY (z-40) ==================== -->
+    <div id="chat-room-view" class="hidden absolute inset-0 z-40 flex flex-col bg-oki-chatbg overflow-hidden">
+      <!-- Chat Header (Fixed) -->
+      <header class="flex-shrink-0 px-3 pb-3 safe-top bg-[#BACEE0]/95 backdrop-blur border-b border-black/5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button type="button" id="btn-close-chat"
+            class="w-9 h-9 rounded-full hover:bg-black/5 flex items-center justify-center text-lg font-bold text-stone-800 shrink-0">
+            ←
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h3 id="chat-room-title" class="text-sm font-extrabold text-stone-900 truncate">오키도키 가족방</h3>
+              <span id="chat-room-count" class="text-xs font-bold text-stone-600 shrink-0">18</span>
+            </div>
+            <p id="chat-room-subtitle" class="text-[11px] text-stone-600 truncate">실시간 가족 대화방</p>
+          </div>
+        </div>
+        <button type="button" id="btn-start-chat-videocall"
+          class="px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white text-stone-800 text-xs font-extrabold shadow-sm flex items-center gap-1 shrink-0 active:scale-95 transition">
+          <span>📹</span><span>영통</span>
+        </button>
+      </header>
+
+      <!-- Scrollable Messages Area (flex-1, min-h-0 guarantees never overlapping header/input) -->
+      <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-3 no-scrollbar"></div>
+
+      <!-- Sticky Bottom Input Bar -->
+      <div class="flex-shrink-0 bg-white border-t border-stone-200 px-2.5 pt-2 safe-bottom flex items-center gap-2">
+        <label for="chat-photo-input"
+          class="w-10 h-10 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-lg cursor-pointer shrink-0 active:scale-95 transition"
+          title="사진 보내기">
+          📷
+        </label>
+        <input id="chat-photo-input" type="file" accept="image/*" class="hidden" />
+
+        <input id="chat-text-input" type="text" autocomplete="off" placeholder="메시지를 입력하세요..."
+          class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-stone-100 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-300 focus:bg-white transition" />
+
+        <button type="button" id="btn-send-message"
+          class="px-4 h-10 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown text-xs font-extrabold shadow-sm shrink-0 active:scale-95 transition">
+          전송
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 4. MODALS (z-60) ==================== -->
+
+    <!-- Friend Detail Modal -->
+    <div id="modal-friend-detail" class="hidden absolute inset-0 z-60 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 safe-bottom">
+      <div class="w-full max-w-[390px] bg-white rounded-3xl overflow-hidden shadow-2xl animate-fade max-h-[85dvh] flex flex-col">
+        <div class="bg-gradient-to-b from-amber-100 to-oki-cream p-5 text-center relative">
+          <button type="button" data-close-modal="modal-friend-detail"
+            class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/80 text-stone-600 font-bold text-sm flex items-center justify-center">
+            ✕
+          </button>
+          <div id="fd-avatar" class="w-20 h-20 rounded-3xl mx-auto bg-white shadow-md border-2 border-white flex items-center justify-center text-4xl overflow-hidden mb-2.5"></div>
+          <h3 id="fd-name" class="text-lg font-extrabold text-stone-900"></h3>
+          <p id="fd-role" class="text-xs font-semibold text-stone-500 mt-0.5"></p>
+          <p id="fd-status" class="text-xs text-stone-600 mt-1.5 bg-white/70 inline-block px-3 py-1 rounded-full"></p>
+        </div>
+
+        <div class="p-4 space-y-3 overflow-y-auto no-scrollbar">
+          <!-- Primary Action Buttons -->
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" id="fd-btn-chat" class="flex flex-col items-center py-2.5 rounded-2xl bg-oki-yellow/90 hover:bg-oki-yellow text-oki-brown transition">
+              <span class="text-lg">💬</span>
+              <span class="text-[11px] font-extrabold mt-1">1:1 대화</span>
+            </button>
+            <button type="button" id="fd-btn-video" class="flex flex-col items-center py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition">
+              <span class="text-lg">📹</span>
+              <span class="text-[11px] font-extrabold mt-1">영상통화</span>
+            </button>
+            <a id="fd-btn-call" href="#" class="flex flex-col items-center py-2.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 transition">
+              <span class="text-lg">📞</span>
+              <span class="text-[11px] font-extrabold mt-1">전화</span>
+            </a>
+            <a id="fd-btn-sms" href="#" class="flex flex-col items-center py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 transition">
+              <span class="text-lg">✉️</span>
+              <span class="text-[11px] font-extrabold mt-1">문자</span>
+            </a>
+          </div>
+
+          <!-- Info Cards -->
+          <div class="bg-stone-50 rounded-2xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-stone-400 font-bold">전화번호</span>
+              <span id="fd-phone" class="font-bold text-stone-800"></span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-400 font-bold">🎂 생일</span>
+              <span id="fd-birthday" class="font-bold text-stone-800"></span>
+            </div>
+            <div>
+              <span class="text-stone-400 font-bold block mb-1">🎉 기념일</span>
+              <div id="fd-anniversaries" class="space-y-1"></div>
+            </div>
+            <div class="pt-1 border-t border-stone-200/70">
+              <span class="text-stone-400 font-bold block mb-1">🎁 받고 싶은 선물</span>
+              <div class="flex items-center justify-between gap-2">
+                <span id="fd-gift" class="font-bold text-stone-800"></span>
+                <a id="fd-gift-link" href="#" target="_blank" rel="noopener noreferrer"
+                  class="hidden px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-extrabold text-[11px] shrink-0">
+                  선물 보기 ↗
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New Chat Modal -->
+    <div id="modal-new-chat" class="hidden absolute inset-0 z-60 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 safe-bottom">
+      <div class="w-full max-w-[390px] bg-white rounded-3xl p-5 shadow-2xl animate-fade max-h-[82dvh] flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-stone-900">💬 새 대화 시작하기</h3>
+          <button type="button" data-close-modal="modal-new-chat" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold text-sm">✕</button>
+        </div>
+        <input id="new-chat-title" type="text" placeholder="단체방 이름 (1명만 선택하면 1:1 대화)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm mb-3 focus:outline-none focus:border-amber-400" />
+        <p class="text-xs font-bold text-stone-500 mb-2">대화할 가족 선택</p>
+        <div id="new-chat-members" class="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1 max-h-64 no-scrollbar"></div>
+        <button type="button" id="btn-create-chat"
+          class="mt-4 w-full py-3 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm shadow-sm">
+          대화방 만들기
+        </button>
+      </div>
+    </div>
+
+    <!-- New Notice Modal -->
+    <div id="modal-new-notice" class="hidden absolute inset-0 z-60 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 safe-bottom">
+      <form id="form-new-notice" class="w-full max-w-[390px] bg-white rounded-3xl p-5 shadow-2xl animate-fade space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-stone-900">📢 새 가족 공지 작성</h3>
+          <button type="button" data-close-modal="modal-new-notice" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold text-sm">✕</button>
+        </div>
+        <input id="notice-title" type="text" required placeholder="공지 제목 (예: 이번 일요일 점심 모임)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+        <textarea id="notice-body" rows="3" required placeholder="가족들에게 전할 내용을 적어주세요."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400 resize-none"></textarea>
+        <input id="notice-place" type="text" placeholder="모임 장소 (선택 · 입력 시 네이버/카카오 지도 버튼 생성)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+        <label class="flex items-center gap-2 text-xs font-bold text-stone-700 cursor-pointer">
+          <input id="notice-pinned" type="checkbox" class="w-4 h-4 accent-amber-500" />
+          📌 중요 공지로 상단 고정하기
+        </label>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm">
+          공지 등록하기
+        </button>
+      </form>
+    </div>
+
+    <!-- New Poll Modal -->
+    <div id="modal-new-poll" class="hidden absolute inset-0 z-60 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 safe-bottom">
+      <form id="form-new-poll" class="w-full max-w-[390px] bg-white rounded-3xl p-5 shadow-2xl animate-fade space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-stone-900">📊 새 가족 투표 만들기</h3>
+          <button type="button" data-close-modal="modal-new-poll" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold text-sm">✕</button>
+        </div>
+        <input id="poll-question" type="text" required placeholder="투표 질문 (예: 가족 여행 어디로 갈까요?)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-400" />
+        <div id="poll-options-inputs" class="space-y-2">
+          <input type="text" required placeholder="항목 1" class="poll-opt-input w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+          <input type="text" required placeholder="항목 2" class="poll-opt-input w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+          <input type="text" placeholder="항목 3 (선택)" class="poll-opt-input w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+        </div>
+        <button type="button" id="btn-add-poll-opt" class="text-xs font-bold text-amber-700 hover:underline">+ 항목 추가</button>
+        <label class="flex items-center gap-2 text-xs font-bold text-stone-700 cursor-pointer">
+          <input id="poll-multi" type="checkbox" class="w-4 h-4 accent-amber-500" />
+          복수 선택 허용
+        </label>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown font-extrabold text-sm">
+          투표 올리기
+        </button>
+      </form>
+    </div>
+
+    <!-- Photo Viewer Modal -->
+    <div id="modal-photo-viewer" class="hidden absolute inset-0 z-60 bg-black/90 flex flex-col">
+      <div class="flex-shrink-0 px-4 pb-3 safe-top flex items-center justify-between text-white">
+        <div class="min-w-0">
+          <p id="pv-author" class="text-sm font-extrabold truncate"></p>
+          <p id="pv-time" class="text-[11px] text-white/60"></p>
+        </div>
+        <button type="button" data-close-modal="modal-photo-viewer"
+          class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+      <div class="flex-1 min-h-0 flex items-center justify-center p-2 overflow-hidden">
+        <img id="pv-img" src="" alt="가족 사진" class="max-w-full max-h-full object-contain rounded-xl" />
+      </div>
+      <div class="flex-shrink-0 bg-stone-900 text-white p-4 space-y-3 max-h-[42dvh] flex flex-col safe-bottom">
+        <div class="flex items-center justify-between gap-2">
+          <p id="pv-caption" class="text-xs text-stone-200 truncate"></p>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="pv-btn-share" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">
+              📤 공유
+            </button>
+            <button type="button" id="pv-btn-like" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">
+              ❤️ <span id="pv-like-count">0</span>
+            </button>
+          </div>
+        </div>
+        <div id="pv-comments" class="flex-1 min-h-0 overflow-y-auto space-y-1.5 text-xs no-scrollbar"></div>
+        <form id="pv-comment-form" class="flex gap-2">
+          <input id="pv-comment-input" type="text" placeholder="사진에 댓글 남기기..."
+            class="flex-1 px-3 py-2 rounded-xl bg-white/10 text-white placeholder-white/40 text-xs focus:outline-none focus:ring-1 focus:ring-amber-300" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-oki-yellow text-oki-brown text-xs font-extrabold">등록</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No window.confirm) -->
+    <div id="modal-confirm" class="hidden absolute inset-0 z-60 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-5">
+      <div class="w-full max-w-[320px] bg-white rounded-3xl p-5 shadow-2xl text-center space-y-4 animate-fade">
+        <p id="confirm-message" class="text-sm font-bold text-stone-800 leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-confirm-cancel" class="py-2.5 rounded-2xl bg-stone-100 text-stone-600 font-bold text-xs">취소</button>
+          <button type="button" id="btn-confirm-ok" class="py-2.5 rounded-2xl bg-oki-yellow text-oki-brown font-extrabold text-xs">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 5. IN-APP WEBRTC VIDEO CALL OVERLAY (z-70) ==================== -->
+    <div id="video-call-view" class="hidden absolute inset-0 z-70 bg-stone-900 text-white flex flex-col justify-between overflow-hidden">
+      <!-- Remote / Main Video Area -->
+      <div class="relative flex-1 min-h-0 flex items-center justify-center bg-gradient-to-b from-stone-800 to-stone-950">
+        <video id="vc-remote-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+        <div id="vc-sim-backdrop" class="flex flex-col items-center text-center px-6">
+          <div id="vc-peer-avatar" class="w-28 h-28 rounded-full bg-amber-100/20 border-4 border-amber-300/60 flex items-center justify-center text-5xl mb-4 animate-pulse">
+            📹
+          </div>
+          <h3 id="vc-title" class="text-xl font-extrabold">가족 영상통화</h3>
+          <p id="vc-status" class="text-xs text-amber-300 font-semibold mt-1.5">연결 중...</p>
+          <p id="vc-timer" class="text-sm font-mono text-white/70 mt-1">00:00</p>
+        </div>
+
+        <!-- Local PIP Video -->
+        <div class="absolute top-4 right-4 w-28 h-40 rounded-2xl overflow-hidden bg-stone-800 border-2 border-white/25 shadow-xl flex items-center justify-center">
+          <video id="vc-local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <div id="vc-local-fallback" class="hidden flex flex-col items-center text-center p-2">
+            <span class="text-2xl">😊</span>
+            <span class="text-[10px] text-white/70 mt-1">카메라 시뮬레이션</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Call Controls -->
+      <div class="flex-shrink-0 bg-stone-950/90 backdrop-blur px-6 pt-4 safe-bottom flex items-center justify-around">
+        <button type="button" id="vc-btn-mic" class="flex flex-col items-center gap-1">
+          <span class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center text-xl">🎙️</span>
+          <span class="text-[11px] font-bold text-white/80">마이크</span>
+        </button>
+        <button type="button" id="vc-btn-cam" class="flex flex-col items-center gap-1">
+          <span class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center text-xl">📷</span>
+          <span class="text-[11px] font-bold text-white/80">카메라</span>
+        </button>
+        <button type="button" id="vc-btn-flip" class="flex flex-col items-center gap-1">
+          <span class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center text-xl">🔄</span>
+          <span class="text-[11px] font-bold text-white/80">전환</span>
+        </button>
+        <button type="button" id="vc-btn-end" class="flex flex-col items-center gap-1">
+          <span class="w-12 h-12 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-xl shadow-lg">📞</span>
+          <span class="text-[11px] font-bold text-red-300">종료</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 6. TOAST MESSAGE (z-80) ==================== -->
+    <div id="toast" class="hidden absolute bottom-28 left-1/2 -translate-x-1/2 z-80 px-4 py-2.5 rounded-2xl bg-stone-900/90 text-white text-xs font-bold shadow-lg whitespace-nowrap pointer-events-none"></div>
+
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- Constants & Safe Storage --------------------
+      const STORAGE_KEY = 'okidoki_v7_state';
+      const BOTTOM_PAD_KEY = 'okidoki_bottom_pad';
+      const FAMILY_ENTRY_CODE = 'okidoki2026';
+
+      const PAD_MODES = {
+        default: '24px',
+        roomy: '42px',
+        max: '60px'
+      };
+
+      // Real-time viewport height sync for mobile browsers & WebViews
+      function syncAppHeight() {
+        const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+        document.documentElement.style.setProperty('--app-height', `${vh}px`);
+      }
+
+      function applyBottomPaddingMode(mode) {
+        const validMode = PAD_MODES[mode] ? mode : 'default';
+        document.documentElement.style.setProperty('--extra-bottom-pad', PAD_MODES[validMode]);
+        try {
+          window.localStorage.setItem(BOTTOM_PAD_KEY, validMode);
+        } catch (e) {}
+        document.querySelectorAll('.pad-mode-btn').forEach(btn => {
+          const active = btn.dataset.padMode === validMode;
+          btn.className = active
+            ? 'pad-mode-btn py-2 rounded-xl text-xs font-extrabold bg-white text-stone-900 shadow-sm transition'
+            : 'pad-mode-btn py-2 rounded-xl text-xs font-bold text-stone-500 transition';
+        });
+      }
+
+      // Safe localStorage wrapper (never crashes in sandboxed iframes or corrupted JSON)
+      function safeGetStorage(key) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function safeSetStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Ignore quota or private-mode errors gracefully
+        }
+      }
+
+      function safeRemoveStorage(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {}
+      }
+
+      // -------------------- Utility Helpers --------------------
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatTime(ts) {
+        const d = new Date(ts || Date.now());
+        const h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? '오후' : '오전';
+        const hh = h % 12 || 12;
+        return `${ampm} ${hh}:${m}`;
+      }
+
+      function formatDateOffset(daysFromToday, yearOverride) {
+        const d = new Date();
+        d.setDate(d.getDate() + daysFromToday);
+        const y = yearOverride || d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getDaysUntilAnnualDate(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+        const parts = dateStr.split('-').map(Number);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        let next = new Date(today.getFullYear(), parts[1] - 1, parts[2]);
+        next.setHours(0, 0, 0, 0);
+        if (next < today) {
+          next = new Date(today.getFullYear() + 1, parts[1] - 1, parts[2]);
+        }
+        return Math.round((next - today) / (1000 * 60 * 60 * 24));
+      }
+
+      function formatMonthDay(dateStr) {
+        if (!dateStr) return '-';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        return `${Number(parts[1])}월 ${Number(parts[2])}일`;
+      }
+
+      function copyTextFallback(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      // Custom Confirm Dialog (replaces window.confirm)
+      let confirmCallback = null;
+      function openConfirm(message, onOk) {
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onOk;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      // Image Compression to DataURL
+      function resizeImageToDataURL(file, maxSize) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              let w = img.width;
+              let h = img.height;
+              if (w > h && w > maxSize) {
+                h = Math.round((h * maxSize) / w);
+                w = maxSize;
+              } else if (h >= w && h > maxSize) {
+                w = Math.round((w * maxSize) / h);
+                h = maxSize;
+              }
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.8));
+            };
+            img.onerror = reject;
+            img.src = ev.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Generate cute sample photo cards for Album & Chat
+      function makeSamplePhotoSvg(bg1, bg2, emoji, title) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+          <rect width="600" height="450" fill="url(#g)"/>
+          <circle cx="300" cy="190" r="85" fill="rgba(255,255,255,0.45)"/>
+          <text x="300" y="218" font-size="88" text-anchor="middle">${emoji}</text>
+          <text x="300" y="345" font-size="30" font-weight="bold" fill="#3B1E1E" font-family="sans-serif" text-anchor="middle">${title}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      // -------------------- Seed Data (18 Korean Family Members) --------------------
+      function createInitialState() {
+        const now = Date.now();
+        const hr = 3600 * 1000;
+
+        const members = [
+          {
+            id: 'm_me', name: '김지훈', role: '나 (방장)', emoji: '😎', bg: '#FEF3C7',
+            phone: '010-2345-6789', birthday: formatDateOffset(14, 1991),
+            anniversaries: [
+              { id: 'a1', title: '결혼기념일', date: formatDateOffset(22, 2020) },
+              { id: 'a2', title: '첫째 입학일', date: formatDateOffset(95, 2024) }
+            ],
+            gift: '노이즈캔슬링 헤드폰', giftUrl: 'https://shopping.naver.com',
+            pin: '1234', statusMsg: '오키도키 가족방 오픈! 💛', updatedAt: now - hr * 2
+          },
+          {
+            id: 'm_dad', name: '김철수', role: '아빠', emoji: '👨🏻', bg: '#DBEAFE',
+            phone: '010-1111-2222', birthday: formatDateOffset(5, 1962),
+            anniversaries: [{ id: 'a3', title: '부모님 결혼기념일', date: formatDateOffset(18, 1988) }],
+            gift: '등산용 바람막이 자켓', giftUrl: 'https://shopping.naver.com',
+            pin: '1234', statusMsg: '이번 주말 등산 가실 분~', updatedAt: now - hr * 5
+          },
+          {
+            id: 'm_mom', name: '이영희', role: '엄마', emoji: '👩🏻', bg: '#FCE7F3',
+            phone: '010-1111-3333', birthday: formatDateOffset(62, 1964),
+            anniversaries: [{ id: 'a4', title: '부모님 결혼기념일', date: formatDateOffset(18, 1988) }],
+            gift: '따뜻한 캐시미어 스카프', giftUrl: 'https://shopping.naver.com',
+            pin: '1234', statusMsg: '감기 조심하고 밥 잘 챙겨먹어라 💕', updatedAt: now - hr * 3
+          },
+          {
+            id: 'm_bro', name: '김민수', role: '큰형', emoji: '🧑🏻‍💼', bg: '#E0E7FF',
+            phone: '010-2222-4444', birthday: formatDateOffset(120, 1988),
+            anniversaries: [{ id: 'a5', title: '형님네 결혼기념일', date: formatDateOffset(9, 2016) }],
+            gift: '드립커피 원두 세트', giftUrl: '',
+            pin: '1234', statusMsg: '야근 탈출 기원', updatedAt: now - hr * 40
+          },
+          {
+            id: 'm_sisinlaw', name: '박지연', role: '형수님', emoji: '👩🏻‍🍳', bg: '#FFEDD5',
+            phone: '010-2222-5555', birthday: formatDateOffset(3, 1989),
+            anniversaries: [{ id: 'a6', title: '형님네 결혼기념일', date: formatDateOffset(9, 2016) }],
+            gift: '향긋한 핸드크림 세트', giftUrl: 'https://shopping.naver.com',
+            pin: '1234', statusMsg: '주말에 맛있는 거 먹어요!', updatedAt: now - hr * 8
+          },
+          {
+            id: 'm_sis', name: '김서연', role: '누나', emoji: '👩🏻‍🎨', bg: '#F3E8FF',
+            phone: '010-3333-6666', birthday: formatDateOffset(85, 1990),
+            anniversaries: [],
+            gift: '예쁜 머그컵 세트', giftUrl: '',
+            pin: '1234', statusMsg: '제주도 또 가고 싶다 ✈️', updatedAt: now - hr * 12
+          },
+          {
+            id: 'm_broinlaw', name: '최현우', role: '매형', emoji: '🧔🏻', bg: '#DCFCE7',
+            phone: '010-3333-7777', birthday: formatDateOffset(150, 1989),
+            anniversaries: [],
+            gift: '캠핑용 랜턴', giftUrl: '',
+            pin: '1234', statusMsg: '주말 캠핑 준비 중 ⛺', updatedAt: now - hr * 60
+          },
+          {
+            id: 'm_younger', name: '김하늘', role: '동생', emoji: '🐣', bg: '#FEF9C3',
+            phone: '010-4444-8888', birthday: formatDateOffset(26, 1997),
+            anniversaries: [{ id: 'a7', title: '입사 1주년', date: formatDateOffset(11, 2025) }],
+            gift: '무선 키보드', giftUrl: '',
+            pin: '1234', statusMsg: '퇴근이 제일 좋아', updatedAt: now - hr * 4
+          },
+          {
+            id: 'm_gfa', name: '김대식', role: '할아버지', emoji: '👴🏻', bg: '#E7E5E4',
+            phone: '010-5555-1111', birthday: formatDateOffset(110, 1938),
+            anniversaries: [],
+            gift: '홍삼 진액 세트', giftUrl: '',
+            pin: '1234', statusMsg: '우리 손주들 건강해라', updatedAt: now - hr * 90
+          },
+          {
+            id: 'm_gmo', name: '정순자', role: '할머니', emoji: '👵🏻', bg: '#FFE4E6',
+            phone: '010-5555-2222', birthday: formatDateOffset(19, 1941),
+            anniversaries: [],
+            gift: '따뜻한 털실내화', giftUrl: '',
+            pin: '1234', statusMsg: '김치 담갔다 가져가렴', updatedAt: now - hr * 70
+          },
+          {
+            id: 'm_mgmo', name: '한옥분', role: '외할머니', emoji: '🌸', bg: '#FCE7F3',
+            phone: '010-5555-3333', birthday: formatDateOffset(200, 1942),
+            anniversaries: [],
+            gift: '달콤한 과일 바구니', giftUrl: '',
+            pin: '1234', statusMsg: '언제 놀러오니~', updatedAt: now - hr * 100
+          },
+          {
+            id: 'm_aunt1', name: '김미경', role: '큰고모', emoji: '🌷', bg: '#FEE2E2',
+            phone: '010-6666-1111', birthday: formatDateOffset(130, 1960),
+            anniversaries: [],
+            gift: '실크 스카프', giftUrl: '',
+            pin: '1234', statusMsg: '오늘도 감사한 하루', updatedAt: now - hr * 50
+          },
+          {
+            id: 'm_uncle1', name: '강성호', role: '고모부', emoji: '⛳', bg: '#D1FAE5',
+            phone: '010-6666-2222', birthday: formatDateOffset(175, 1959),
+            anniversaries: [],
+            gift: '골프공 세트', giftUrl: '',
+            pin: '1234', statusMsg: '나이스 샷!', updatedAt: now - hr * 80
+          },
+          {
+            id: 'm_uncle2', name: '김태영', role: '작은삼촌', emoji: '🎸', bg: '#E0F2FE',
+            phone: '010-7777-1111', birthday: formatDateOffset(8, 1968),
+            anniversaries: [],
+            gift: '블루투스 스피커', giftUrl: '',
+            pin: '1234', statusMsg: '주말에 소주 한잔 콜?', updatedAt: now - hr * 30
+          },
+          {
+            id: 'm_aunt2', name: '윤혜진', role: '숙모', emoji: '🍰', bg: '#FEF3C7',
+            phone: '010-7777-2222', birthday: formatDateOffset(240, 1970),
+            anniversaries: [],
+            gift: '베이킹 도구 세트', giftUrl: '',
+            pin: '1234', statusMsg: '쿠키 구웠어요 🍪', updatedAt: now - hr * 15
+          },
+          {
+            id: 'm_cousin1', name: '김도윤', role: '사촌형', emoji: '🏃🏻', bg: '#DBEAFE',
+            phone: '010-8888-1111', birthday: formatDateOffset(45, 1989),
+            anniversaries: [],
+            gift: '러닝화 양말 세트', giftUrl: '',
+            pin: '1234', statusMsg: '마라톤 완주 도전!', updatedAt: now - hr * 65
+          },
+          {
+            id: 'm_cousin2', name: '김수빈', role: '사촌동생', emoji: '📚', bg: '#EDE9FE',
+            phone: '010-8888-2222', birthday: formatDateOffset(210, 2001),
+            anniversaries: [],
+            gift: '카페 기프티콘', giftUrl: '',
+            pin: '1234', statusMsg: '시험 기간 화이팅', updatedAt: now - hr * 48
+          },
+          {
+            id: 'm_nephew', name: '김서준', role: '조카', emoji: '🦖', bg: '#DCFCE7',
+            phone: '010-9999-1111', birthday: formatDateOffset(1, 2018),
+            anniversaries: [],
+            gift: '레고 공룡 세트', giftUrl: 'https://shopping.naver.com',
+            pin: '1234', statusMsg: '공룡이 제일 좋아!!', updatedAt: now - hr * 1
+          }
+        ];
+
+        const samplePhoto1 = makeSamplePhotoSvg('#FFE5B4', '#FFD1DC', '🍲', '주말 가족 저녁 식사');
+        const samplePhoto2 = makeSamplePhotoSvg('#D4F1F4', '#E2F0CB', '🏞️', '일산 호수공원 산책');
+        const samplePhoto3 = makeSamplePhotoSvg('#FFF3B0', '#FFCAD4', '🎂', '서준이 생일 파티');
+
+        const rooms = [
+          {
+            id: 'room_family',
+            title: '오키도키 가족방 💛',
+            isGroup: true,
+            memberIds: members.map(m => m.id),
+            unread: 2,
+            messages: [
+              { id: 'msg1', senderId: 'm_mom', type: 'text', text: '다들 오키도키 잘 깔았니? 여기 너무 깔끔하고 좋네 😊', ts: now - 3600000 * 3 },
+              { id: 'msg2', senderId: 'm_dad', type: 'text', text: '글씨도 시원시원하고 보기 좋다! 이번 주 일요일 점심 다 같이 모이자.', ts: now - 3600000 * 2.5 },
+              { id: 'msg3', senderId: 'm_sisinlaw', type: 'image', imageUrl: samplePhoto1, text: '지난번 모임 사진 올려요~', ts: now - 3600000 * 1.5 },
+              { id: 'msg4', senderId: 'm_younger', type: 'text', text: '오 대박!! 공지랑 투표 탭에 주말 메뉴 투표 올렸어요 다들 투표해 주세요!', ts: now - 60000 * 20 }
+            ]
+          },
+          {
+            id: 'room_mom',
+            title: '엄마 (이영희)',
+            isGroup: false,
+            memberIds: ['m_me', 'm_mom'],
+            unread: 1,
+            messages: [
+              { id: 'msg_m1', senderId: 'm_mom', type: 'text', text: '아들, 저녁 챙겨 먹었어? 주말에 반찬 챙겨줄게~', ts: now - 60000 * 35 }
+            ]
+          },
+          {
+            id: 'room_sis',
+            title: '누나 (김서연)',
+            isGroup: false,
+            memberIds: ['m_me', 'm_sis'],
+            unread: 0,
+            messages: [
+              { id: 'msg_s1', senderId: 'm_sis', type: 'text', text: '서준이 생일 선물 뭐 살지 정했어?', ts: now - 3600000 * 5 },
+              { id: 'msg_s2', senderId: 'm_me', type: 'text', text: '프로필 보니까 레고 공룡 세트 갖고 싶대! 그걸로 주문할까?', ts: now - 3600000 * 4.8 }
+            ]
+          }
+        ];
+
+        const notices = [
+          {
+            id: 'n1',
+            title: '이번 주 일요일 가족 점심 모임 안내 🍲',
+            body: '오후 12시 30분에 다 같이 모여서 식사해요! 주차장 넓으니까 편하게 오세요.',
+            place: '일산 호수공원',
+            pinned: true,
+            authorId: 'm_dad',
+            authorName: '김철수 (아빠)',
+            createdAt: now - 3600000 * 6,
+            readBy: ['m_dad', 'm_mom', 'm_bro', 'm_sisinlaw']
+          },
+          {
+            id: 'n2',
+            title: '서준이 생일 & 부모님 결혼기념일 미리 축하!',
+            body: '다가오는 기념일들 첫 화면에서 확인하고, 받고 싶은 선물도 프로필에 미리 적어두세요 🎁',
+            place: '',
+            pinned: false,
+            authorId: 'm_me',
+            authorName: '김지훈 (나)',
+            createdAt: now - 3600000 * 14,
+            readBy: ['m_me', 'm_mom']
+          }
+        ];
+
+        const polls = [
+          {
+            id: 'p1',
+            question: '이번 주말 가족 모임 저녁 메뉴는?',
+            multi: false,
+            closed: false,
+            authorName: '김하늘 (동생)',
+            createdAt: now - 3600000 * 2,
+            options: [
+              { id: 'o1', text: '한우 갈비 구이 🥩', votes: ['m_dad', 'm_bro', 'm_uncle2'] },
+              { id: 'o2', text: '푸짐한 한정식 정식 🍚', votes: ['m_mom', 'm_gmo'] },
+              { id: 'o3', text: '회 & 매운탕 🐟', votes: ['m_sis'] }
+            ]
+          },
+          {
+            id: 'p2',
+            question: '겨울 가족 여행 희망 날짜 (복수 선택)',
+            multi: true,
+            closed: false,
+            authorName: '김서연 (누나)',
+            createdAt: now - 3600000 * 10,
+            options: [
+              { id: 'o4', text: '12월 셋째 주 주말', votes: ['m_sis', 'm_broinlaw'] },
+              { id: 'o5', text: '12월 넷째 주 크리스마스 연휴', votes: ['m_mom', 'm_younger', 'm_sis'] },
+              { id: 'o6', text: '1월 첫째 주 신년 여행', votes: ['m_dad'] }
+            ]
+          }
+        ];
+
+        const photos = [
+          {
+            id: 'ph1',
+            dataUrl: samplePhoto1,
+            caption: '지난번 주말 가족 저녁 식사 🍲',
+            authorId: 'm_sisinlaw',
+            authorName: '박지연 (형수님)',
+            createdAt: now - 3600000 * 1.5,
+            likes: ['m_mom', 'm_dad', 'm_me'],
+            comments: [{ authorName: '엄마', text: '다들 너무 즐거워 보인다 💕' }]
+          },
+          {
+            id: 'ph2',
+            dataUrl: samplePhoto2,
+            caption: '날씨 좋았던 일산 호수공원 산책',
+            authorId: 'm_dad',
+            authorName: '김철수 (아빠)',
+            createdAt: now - 3600000 * 28,
+            likes: ['m_mom', 'm_sis'],
+            comments: []
+          },
+          {
+            id: 'ph3',
+            dataUrl: samplePhoto3,
+            caption: '우리 서준이 미리 생일 축하해 🎂',
+            authorId: 'm_me',
+            authorName: '김지훈 (나)',
+            createdAt: now - 3600000 * 50,
+            likes: ['m_nephew', 'm_gmo', 'm_mom'],
+            comments: [{ authorName: '형수님', text: '서준이가 너무 좋아해요!' }]
+          }
+        ];
+
+        return {
+          version: 7,
+          currentUserId: null, // null shows onboarding screen
+          members,
+          rooms,
+          notices,
+          polls,
+          photos
+        };
+      }
+
+      // Load or Initialize State Safely
+      let state = null;
+      function loadAppState() {
+        const saved = safeGetStorage(STORAGE_KEY);
+        if (saved && saved.version === 7 && Array.isArray(saved.members) && Array.isArray(saved.rooms)) {
+          state = saved;
+          // Defensive defaults
+          if (!Array.isArray(state.notices)) state.notices = [];
+          if (!Array.isArray(state.polls)) state.polls = [];
+          if (!Array.isArray(state.photos)) state.photos = [];
+        } else {
+          state = createInitialState();
+          saveAppState();
+        }
+      }
+
+      function saveAppState() {
+        safeSetStorage(STORAGE_KEY, state);
+      }
+
+      // Runtime UI state
+      let activeTab = 'friends';
+      let activeBoardSubtab = 'notices';
+      let activeRoomId = null;
+      let activePhotoId = null;
+      let tempRegPhoto = '';
+      let tempRegAnnivs = [];
+      let tempProfPhoto = '';
+      let tempProfAnnivs = [];
+
+      // Video call state
+      let vcStream = null;
+      let vcTimerInterval = null;
+      let vcSeconds = 0;
+      let vcMicMuted = false;
+      let vcCamOff = false;
+      let vcFacingMode = 'user';
+
+      // -------------------- Helper Lookups --------------------
+      function getCurrentUser() {
+        return state.members.find(m => m.id === state.currentUserId) || null;
+      }
+
+      function getMemberById(id) {
+        return state.members.find(m => m.id === id) || null;
+      }
+
+      function renderAvatarHtml(member, sizeClass) {
+        const sz = sizeClass || 'w-11 h-11 text-xl';
+        if (!member) {
+          return `<div class="${sz} rounded-2xl bg-stone-200 flex items-center justify-center shrink-0">👤</div>`;
+        }
+        if (member.photo) {
+          return `<img src="${member.photo}" alt="${escapeHtml(member.name)}" class="${sz} rounded-2xl object-cover border border-stone-200/70 shrink-0" />`;
+        }
+        return `<div class="${sz} rounded-2xl flex items-center justify-center shrink-0 border border-black/5" style="background:${member.bg || '#FEF3C7'}">${member.emoji || '😊'}</div>`;
+      }
+
+      // -------------------- PWA Icon Generator (Usagi & Hachiware Style) --------------------
+      let currentAppIconDataUrl = '';
+      let currentManifestBlobUrl = '';
+
+      function generateUsagiHachiwareIcon() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        const outline = '#4A3728';
+
+        // Warm pastel cream-yellow rounded background
+        const grad = ctx.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, '#FFF9E2');
+        grad.addColorStop(1, '#FFEFA8');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(0, 0, 512, 512, 110);
+        } else {
+          ctx.rect(0, 0, 512, 512);
+        }
+        ctx.fill();
+
+        // Sparkles & heart
+        const drawSparkle = (x, y, r, color) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(x, y - r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.quadraticCurveTo(x, y, x, y + r);
+          ctx.quadraticCurveTo(x, y, x - r, y);
+          ctx.quadraticCurveTo(x, y, x, y - r);
+          ctx.fill();
+        };
+        const drawHeart = (x, y, s, color) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(x, y + s * 0.3);
+          ctx.bezierCurveTo(x - s, y - s * 0.5, x - s * 1.1, y + s * 0.6, x, y + s * 1.25);
+          ctx.bezierCurveTo(x + s * 1.1, y + s * 0.6, x + s, y - s * 0.5, x, y + s * 0.3);
+          ctx.fill();
+        };
+        drawSparkle(84, 96, 16, '#8ECAE6');
+        drawSparkle(430, 108, 14, '#FFB5C2');
+        drawHeart(256, 86, 16, '#FF8FA3');
+        drawSparkle(420, 412, 12, '#8ECAE6');
+        drawSparkle(92, 418, 11, '#FFB5C2');
+
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        // LEFT: Usagi-inspired Cream-Yellow Long-Eared Rabbit
+        ctx.save();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 10;
+
+        const drawEar = (cx, cy, rot) => {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(rot);
+          ctx.fillStyle = '#FFF0B3';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 26, 76, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#FFD1DC';
+          ctx.beginPath();
+          ctx.ellipse(0, 6, 12, 48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawEar(126, 152, -0.14);
+        drawEar(198, 148, 0.14);
+
+        // Bunny Body
+        ctx.fillStyle = '#FFF0B3';
+        ctx.beginPath();
+        ctx.ellipse(166, 396, 82, 72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bunny Head
+        ctx.fillStyle = '#FFF0B3';
+        ctx.beginPath();
+        ctx.ellipse(166, 286, 98, 86, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bunny Cheeks
+        ctx.fillStyle = '#FFB5C2';
+        ctx.beginPath();
+        ctx.ellipse(110, 304, 18, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(222, 304, 18, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bunny Eyes
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.arc(134, 282, 9, 0, Math.PI * 2);
+        ctx.arc(198, 282, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(131, 279, 3, 0, Math.PI * 2);
+        ctx.arc(195, 279, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bunny 'w' Smile
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(158, 302, 8, 0.15 * Math.PI, 0.95 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(174, 302, 8, 0.05 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+
+        // RIGHT: Hachiware-inspired White Cat with Sky-Blue Bangs
+        ctx.save();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 10;
+
+        // Cat Ears
+        ctx.fillStyle = '#7CC6FE';
+        ctx.beginPath();
+        ctx.moveTo(266, 232);
+        ctx.quadraticCurveTo(258, 166, 306, 198);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(426, 232);
+        ctx.quadraticCurveTo(434, 166, 386, 198);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cat Body
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(346, 396, 82, 72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cat Head Base
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(346, 288, 96, 84, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sky-Blue Parted Bangs
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(346, 288, 96, 84, 0, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#7CC6FE';
+        ctx.beginPath();
+        ctx.moveTo(240, 190);
+        ctx.lineTo(452, 190);
+        ctx.lineTo(452, 266);
+        ctx.quadraticCurveTo(385, 254, 346, 218);
+        ctx.quadraticCurveTo(307, 254, 240, 266);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Cat Head Outline
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.ellipse(346, 288, 96, 84, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Cat Cheeks
+        ctx.fillStyle = '#FFB5C2';
+        ctx.beginPath();
+        ctx.ellipse(290, 306, 18, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(402, 306, 18, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cat Eyes
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.arc(314, 284, 9, 0, Math.PI * 2);
+        ctx.arc(378, 284, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(311, 281, 3, 0, Math.PI * 2);
+        ctx.arc(375, 281, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cat Smile
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(338, 304, 8, 0.15 * Math.PI, 0.95 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(354, 304, 8, 0.05 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+
+        return canvas.toDataURL('image/png');
+      }
+
+      function applyPwaIcon(dataUrl) {
+        currentAppIconDataUrl = dataUrl;
+        const fav = document.getElementById('pwa-favicon');
+        const apple = document.getElementById('pwa-apple-icon');
+        const onboardImg = document.getElementById('onboard-app-icon');
+        const profImg = document.getElementById('profile-app-icon-preview');
+        if (fav) fav.href = dataUrl;
+        if (apple) apple.href = dataUrl;
+        if (onboardImg) onboardImg.src = dataUrl;
+        if (profImg) profImg.src = dataUrl;
+
+        try {
+          if (currentManifestBlobUrl) URL.revokeObjectURL(currentManifestBlobUrl);
+          const manifest = {
+            name: '오키도키',
+            short_name: '오키도키',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#FFF8E7',
+            theme_color: '#FFF8E7',
+            icons: [{ src: dataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          currentManifestBlobUrl = URL.createObjectURL(blob);
+          const link = document.getElementById('pwa-manifest');
+          if (link) link.href = currentManifestBlobUrl;
+        } catch (e) {}
+      }
+
+      // -------------------- Onboarding / Login --------------------
+      function populateLoginDropdown() {
+        const sel = document.getElementById('select-login-member');
+        sel.innerHTML = state.members.map(m =>
+          `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.role || '가족')})</option>`
+        ).join('');
+      }
+
+      function renderTempAnnivs(containerId, list, onRemove) {
+        const el = document.getElementById(containerId);
+        if (!list.length) {
+          el.innerHTML = `<p class="text-[11px] text-stone-400">등록된 기념일이 없어요.</p>`;
+          return;
+        }
+        el.innerHTML = list.map((a, idx) => `
+          <div class="flex items-center justify-between bg-white px-3 py-1.5 rounded-xl border border-stone-200/80 text-xs">
+            <span class="font-bold text-stone-700 truncate">🎉 ${escapeHtml(a.title)} <span class="text-stone-400 font-normal">(${escapeHtml(a.date)})</span></span>
+            <button type="button" data-idx="${idx}" class="btn-rm-anniv text-stone-400 hover:text-oki-coral font-bold pl-2">✕</button>
+          </div>
+        `).join('');
+        el.querySelectorAll('.btn-rm-anniv').forEach(btn => {
+          btn.onclick = () => onRemove(Number(btn.dataset.idx));
+        });
+      }
+
+      function enterMainApp(userId) {
+        state.currentUserId = userId;
+        saveAppState();
+        document.getElementById('onboarding-view').classList.add('hidden');
+        switchTab(activeTab);
+        updateTotalUnreadBadge();
+      }
+
+      function showOnboarding() {
+        activeRoomId = null;
+        document.getElementById('chat-room-view').classList.add('hidden');
+        document.getElementById('onboarding-view').classList.remove('hidden');
+        document.getElementById('onboard-step-1').classList.remove('hidden');
+        document.getElementById('onboard-step-2').classList.add('hidden');
+        document.getElementById('entry-code-error').classList.add('hidden');
+        document.getElementById('input-entry-code').value = '';
+      }
+
+      // -------------------- Navigation & Header --------------------
+      function switchTab(tabName) {
+        activeTab = tabName;
+        const views = ['friends', 'chats', 'board', 'album', 'profile'];
+        views.forEach(v => {
+          const sec = document.getElementById(`view-${v}`);
+          if (sec) sec.classList.toggle('hidden', v !== tabName);
+        });
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isCurrent = btn.dataset.tab === tabName;
+          btn.classList.toggle('text-oki-brown', isCurrent);
+          btn.classList.toggle('text-stone-400', !isCurrent);
+          const label = btn.querySelector('span:last-child');
+          if (label) {
+            label.classList.toggle('font-extrabold', isCurrent);
+            label.classList.toggle('font-bold', !isCurrent);
+          }
+        });
+
+        const titleEl = document.getElementById('header-title');
+        const badgeEl = document.getElementById('header-badge');
+        const actionsEl = document.getElementById('header-actions');
+        actionsEl.innerHTML = '';
+
+        if (tabName === 'friends') {
+          titleEl.textContent = '친구';
+          badgeEl.textContent = state.members.length;
+          renderFriendsTab();
+        } else if (tabName === 'chats') {
+          titleEl.textContent = '대화';
+          badgeEl.textContent = state.rooms.length;
+          actionsEl.innerHTML = `<button type="button" id="btn-open-new-chat" class="px-3 py-1.5 rounded-xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown text-xs font-extrabold shadow-sm">+ 새 대화</button>`;
+          document.getElementById('btn-open-new-chat').onclick = openNewChatModal;
+          renderChatsTab();
+        } else if (tabName === 'board') {
+          titleEl.textContent = '공지 · 투표';
+          badgeEl.textContent = '';
+          actionsEl.innerHTML = `
+            <button type="button" id="btn-open-new-notice" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-extrabold">+ 공지</button>
+            <button type="button" id="btn-open-new-poll" class="px-2.5 py-1.5 rounded-xl bg-oki-yellow hover:bg-oki-yellowDark text-oki-brown text-xs font-extrabold">+ 투표</button>
+          `;
+          document.getElementById('btn-open-new-notice').onclick = () => document.getElementById('modal-new-notice').classList.remove('hidden');
+          document.getElementById('btn-open-new-poll').onclick = () => document.getElementById('modal-new-poll').classList.remove('hidden');
+          renderBoardTab();
+        } else if (tabName === 'album') {
+          titleEl.textContent = '가족 사진첩';
+          badgeEl.textContent = state.photos.length;
+          renderAlbumTab();
+        } else if (tabName === 'profile') {
+          titleEl.textContent = '프로필 관리';
+          badgeEl.textContent = '';
+          renderProfileTab();
+        }
+
+        document.getElementById('tab-content').scrollTop = 0;
+      }
+
+      function updateTotalUnreadBadge() {
+        const total = state.rooms.reduce((sum, r) => sum + (r.unread || 0), 0);
+        const badge = document.getElementById('nav-unread-badge');
+        if (!badge) return;
+        if (total > 0) {
+          badge.textContent = total > 99 ? '99+' : total;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      // -------------------- TAB 1: FRIENDS --------------------
+      function renderFriendsTab() {
+        const me = getCurrentUser();
+        const query = (document.getElementById('friend-search').value || '').trim().toLowerCase();
+
+        // 1. Upcoming 30-day Birthdays & Multiple Anniversaries
+        const upcoming = [];
+        state.members.forEach(m => {
+          const bDays = getDaysUntilAnnualDate(m.birthday);
+          if (bDays !== null && bDays <= 30) {
+            upcoming.push({ member: m, type: '생일', icon: '🎂', title: `${m.name} 생일`, dateStr: m.birthday, days: bDays });
+          }
+          (m.anniversaries || []).forEach(a => {
+            const aDays = getDaysUntilAnnualDate(a.date);
+            if (aDays !== null && aDays <= 30) {
+              upcoming.push({ member: m, type: '기념일', icon: '🎉', title: `${m.name} · ${a.title}`, dateStr: a.date, days: aDays });
+            }
+          });
+        });
+        upcoming.sort((a, b) => a.days - b.days);
+
+        document.getElementById('upcoming-count').textContent = `${upcoming.length}건`;
+        const upStrip = document.getElementById('upcoming-events-strip');
+        if (!upcoming.length) {
+          upStrip.innerHTML = `<div class="w-full p-3 rounded-2xl bg-stone-100 text-xs text-stone-400 text-center">30일 이내 다가오는 생일·기념일이 없어요.</div>`;
+        } else {
+          upStrip.innerHTML = upcoming.map(ev => {
+            const dBadge = ev.days === 0 ? 'D-DAY 🎉' : `D-${ev.days}`;
+            const badgeStyle = ev.days <= 3 ? 'bg-oki-coral text-white' : 'bg-amber-200 text-oki-brown';
+            return `
+              <button type="button" data-member-id="${ev.member.id}"
+                class="upcoming-card shrink-0 w-44 text-left p-3 rounded-2xl bg-white border border-amber-200/80 shadow-sm hover:border-amber-400 transition active:scale-[0.98]">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-base">${ev.icon}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeStyle}">${dBadge}</span>
+                </div>
+                <p class="text-xs font-extrabold text-stone-900 truncate">${escapeHtml(ev.title)}</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">${formatMonthDay(ev.dateStr)}</p>
+                <p class="text-[11px] text-amber-800 font-semibold mt-1.5 truncate">🎁 ${escapeHtml(ev.member.gift || '선물 미입력')}</p>
+              </button>
+            `;
+          }).join('');
+          upStrip.querySelectorAll('.upcoming-card').forEach(btn => {
+            btn.onclick = () => openFriendDetail(btn.dataset.memberId);
+          });
+        }
+
+        // 2. Recently Updated Profiles (within 24h)
+        const now = Date.now();
+        const updated = state.members.filter(m => m.updatedAt && (now - m.updatedAt) <= 24 * 3600 * 1000);
+        const upSec = document.getElementById('updated-profiles-section');
+        const upProfStrip = document.getElementById('updated-profiles-strip');
+        if (!updated.length) {
+          upSec.classList.add('hidden');
+        } else {
+          upSec.classList.remove('hidden');
+          upProfStrip.innerHTML = updated.map(m => `
+            <button type="button" data-member-id="${m.id}" class="updated-prof-btn shrink-0 flex flex-col items-center w-14">
+              <div class="p-0.5 rounded-[18px] bg-gradient-to-tr from-amber-400 to-oki-coral">
+                <div class="bg-white p-0.5 rounded-[16px]">
+                  ${renderAvatarHtml(m, 'w-11 h-11 text-xl')}
+                </div>
+              </div>
+              <span class="text-[11px] font-bold text-stone-700 mt-1 truncate w-full text-center">${escapeHtml(m.name)}</span>
+            </button>
+          `).join('');
+          upProfStrip.querySelectorAll('.updated-prof-btn').forEach(btn => {
+            btn.onclick = () => openFriendDetail(btn.dataset.memberId);
+          });
+        }
+
+        // 3. My Profile Card
+        const myCard = document.getElementById('my-profile-summary');
+        if (me) {
+          myCard.innerHTML = `
+            <div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200/80 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${renderAvatarHtml(me, 'w-12 h-12 text-2xl')}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-extrabold text-stone-900 truncate">${escapeHtml(me.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-md bg-oki-yellow text-oki-brown text-[10px] font-extrabold">나</span>
+                  </div>
+                  <p class="text-xs text-stone-500 truncate mt-0.5">${escapeHtml(me.statusMsg || '프로필 관리에서 상태를 입력해 보세요')}</p>
+                </div>
+              </div>
+              <button type="button" id="btn-goto-my-profile" class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-stone-700 shrink-0">수정</button>
+            </div>
+          `;
+          document.getElementById('btn-goto-my-profile').onclick = () => switchTab('profile');
+        }
+
+        // 4. Family List
+        const others = state.members.filter(m => {
+          if (me && m.id === me.id) return false;
+          if (!query) return true;
+          return (m.name || '').toLowerCase().includes(query) || (m.role || '').toLowerCase().includes(query);
+        });
+
+        document.getElementById('friends-list-count').textContent = `${others.length}명`;
+        const listEl = document.getElementById('friends-list');
+        if (!others.length) {
+          listEl.innerHTML = `<p class="text-center text-xs text-stone-400 py-8">검색 결과가 없어요.</p>`;
+        } else {
+          listEl.innerHTML = others.map(m => `
+            <button type="button" data-member-id="${m.id}"
+              class="friend-row w-full p-2.5 rounded-2xl hover:bg-stone-100/80 active:bg-stone-100 flex items-center justify-between gap-3 text-left transition">
+              <div class="flex items-center gap-3 min-w-0">
+                ${renderAvatarHtml(m, 'w-11 h-11 text-xl')}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-bold text-stone-900 truncate">${escapeHtml(m.name)}</span>
+                    <span class="text-[11px] font-semibold text-stone-400 shrink-0">${escapeHtml(m.role || '')}</span>
+                  </div>
+                  <p class="text-xs text-stone-500 truncate mt-0.5">${escapeHtml(m.statusMsg || '')}</p>
+                </div>
+              </div>
+              ${m.gift ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-1 rounded-full shrink-0 max-w-[92px] truncate">🎁 ${escapeHtml(m.gift)}</span>` : ''}
+            </button>
+          `).join('');
+          listEl.querySelectorAll('.friend-row').forEach(btn => {
+            btn.onclick = () => openFriendDetail(btn.dataset.memberId);
+          });
+        }
+      }
+
+      function openFriendDetail(memberId) {
+        const m = getMemberById(memberId);
+        if (!m) return;
+
+        const avatarEl = document.getElementById('fd-avatar');
+        if (m.photo) {
+          avatarEl.innerHTML = `<img src="${m.photo}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />`;
+        } else {
+          avatarEl.style.background = m.bg || '#FEF3C7';
+          avatarEl.textContent = m.emoji || '😊';
+        }
+
+        document.getElementById('fd-name').textContent = m.name;
+        document.getElementById('fd-role').textContent = m.role || '우리 가족';
+        const stEl = document.getElementById('fd-status');
+        stEl.textContent = m.statusMsg || '상태 메시지가 없어요.';
+
+        document.getElementById('fd-phone').textContent = m.phone || '미등록';
+        const bDays = getDaysUntilAnnualDate(m.birthday);
+        document.getElementById('fd-birthday').textContent = m.birthday
+          ? `${m.birthday}${bDays !== null ? ` (D-${bDays === 0 ? 'DAY' : bDays})` : ''}`
+          : '미등록';
+
+        const annivEl = document.getElementById('fd-anniversaries');
+        if (!m.anniversaries || !m.anniversaries.length) {
+          annivEl.innerHTML = `<p class="text-stone-400">등록된 기념일이 없어요.</p>`;
+        } else {
+          annivEl.innerHTML = m.anniversaries.map(a => {
+            const d = getDaysUntilAnnualDate(a.date);
+            const tag = d !== null ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">D-${d === 0 ? 'DAY' : d}</span>` : '';
+            return `<div class="flex justify-between items-center bg-white px-2.5 py-1.5 rounded-xl border border-stone-200/60">
+              <span class="font-bold text-stone-700">${escapeHtml(a.title)}</span>
+              <span class="text-stone-500">${escapeHtml(a.date)}${tag}</span>
+            </div>`;
+          }).join('');
+        }
+
+        document.getElementById('fd-gift').textContent = m.gift || '미등록';
+        const giftLink = document.getElementById('fd-gift-link');
+        if (m.giftUrl) {
+          giftLink.href = m.giftUrl;
+          giftLink.classList.remove('hidden');
+        } else {
+          giftLink.classList.add('hidden');
+        }
+
+        const cleanPhone = (m.phone || '').replace(/[^0-9+]/g, '');
+        document.getElementById('fd-btn-call').href = cleanPhone ? `tel:${cleanPhone}` : '#';
+        document.getElementById('fd-btn-sms').href = cleanPhone ? `sms:${cleanPhone}` : '#';
+
+        document.getElementById('fd-btn-chat').onclick = () => {
+          document.getElementById('modal-friend-detail').classList.add('hidden');
+          openOrCreateDirectChat(m.id);
+        };
+        document.getElementById('fd-btn-video').onclick = () => {
+          document.getElementById('modal-friend-detail').classList.add('hidden');
+          startVideoCall(`${m.name}님과의 영상통화`, m.emoji || '📹');
+        };
+
+        document.getElementById('modal-friend-detail').classList.remove('hidden');
+      }
+
+      // -------------------- TAB 2: CHATS (MESSENGER) --------------------
+      function getRoomDisplayInfo(room) {
+        const me = getCurrentUser();
+        if (room.isGroup) {
+          return {
+            title: room.title,
+            avatarHtml: `<div class="w-12 h-12 rounded-2xl bg-oki-yellow flex items-center justify-center text-2xl shadow-sm shrink-0">💛</div>`,
+            count: room.memberIds.length
+          };
+        }
+        const otherId = room.memberIds.find(id => id !== (me && me.id)) || room.memberIds[0];
+        const other = getMemberById(otherId);
+        return {
+          title: other ? `${other.name} (${other.role || '가족'})` : room.title,
+          avatarHtml: renderAvatarHtml(other, 'w-12 h-12 text-2xl'),
+          count: 2
+        };
+      }
+
+      function renderChatsTab() {
+        const listEl = document.getElementById('chat-room-list');
+        if (!state.rooms.length) {
+          listEl.innerHTML = `<p class="text-center text-xs text-stone-400 py-12">진행 중인 대화가 없어요. 우측 상단 '+ 새 대화'를 눌러 시작해 보세요!</p>`;
+          return;
+        }
+
+        // Sort rooms by latest message timestamp
+        const sorted = [...state.rooms].sort((a, b) => {
+          const ta = a.messages.length ? a.messages[a.messages.length - 1].ts : 0;
+          const tb = b.messages.length ? b.messages[b.messages.length - 1].ts : 0;
+          return tb - ta;
+        });
+
+        listEl.innerHTML = sorted.map(room => {
+          const info = getRoomDisplayInfo(room);
+          const lastMsg = room.messages[room.messages.length - 1];
+          let preview = '대화를 시작해 보세요!';
+          if (lastMsg) {
+            if (lastMsg.type === 'image') preview = '📷 사진을 보냈습니다.';
+            else if (lastMsg.type === 'call') preview = '📹 영상통화가 시작되었습니다.';
+            else preview = lastMsg.text;
+          }
+          const timeStr = lastMsg ? formatTime(lastMsg.ts) : '';
+          const unreadHtml = room.unread > 0
+            ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-oki-coral text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">${room.unread}</span>`
+            : '';
+
+          return `
+            <button type="button" data-room-id="${room.id}"
+              class="chat-room-item w-full p-3 rounded-2xl bg-white hover:bg-amber-50/60 active:bg-amber-50 border border-stone-200/70 flex items-center gap-3 text-left transition shadow-sm">
+              ${info.avatarHtml}
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-sm font-extrabold text-stone-900 truncate">${escapeHtml(info.title)}</span>
+                    ${room.isGroup ? `<span class="text-xs font-bold text-stone-400 shrink-0">${info.count}</span>` : ''}
+                  </div>
+                  <span class="text-[11px] text-stone-400 shrink-0">${timeStr}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1">
+                  <p class="text-xs text-stone-500 truncate">${escapeHtml(preview)}</p>
+                  ${unreadHtml}
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.chat-room-item').forEach(btn => {
+          btn.onclick = () => openChatRoom(btn.dataset.roomId);
+        });
+      }
+
+      function openOrCreateDirectChat(targetMemberId) {
+        const me = getCurrentUser();
+        if (!me) return;
+        if (targetMemberId === me.id) {
+          showToast('본인과는 1:1 대화를 열 수 없어요.');
+          return;
+        }
+        let room = state.rooms.find(r =>
+          !r.isGroup && r.memberIds.length === 2 &&
+          r.memberIds.includes(me.id) && r.memberIds.includes(targetMemberId)
+        );
+        if (!room) {
+          const target = getMemberById(targetMemberId);
+          room = {
+            id: 'room_' + Date.now(),
+            title: target ? target.name : '1:1 대화',
+            isGroup: false,
+            memberIds: [me.id, targetMemberId],
+            unread: 0,
+            messages: []
+          };
+          state.rooms.unshift(room);
+          saveAppState();
+        }
+        switchTab('chats');
+        openChatRoom(room.id);
+      }
+
+      function openChatRoom(roomId) {
+        const room = state.rooms.find(r => r.id === roomId);
+        if (!room) return;
+        activeRoomId = roomId;
+        room.unread = 0;
+        saveAppState();
+        updateTotalUnreadBadge();
+        renderChatsTab();
+
+        const info = getRoomDisplayInfo(room);
+        document.getElementById('chat-room-title').textContent = info.title;
+        document.getElementById('chat-room-count').textContent = room.isGroup ? info.count : '';
+        document.getElementById('chat-room-subtitle').textContent = room.isGroup
+          ? `가족 ${info.count}명 참여 중`
+          : '1:1 가족 대화방';
+
+        document.getElementById('chat-room-view').classList.remove('hidden');
+        renderChatMessages(true);
+      }
+
+      function closeChatRoom() {
+        activeRoomId = null;
+        document.getElementById('chat-room-view').classList.add('hidden');
+        renderChatsTab();
+      }
+
+      function renderChatMessages(scrollToBottom) {
+        const room = state.rooms.find(r => r.id === activeRoomId);
+        const container = document.getElementById('chat-messages');
+        if (!room || !container) return;
+
+        const me = getCurrentUser();
+        if (!room.messages.length) {
+          container.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-14 text-center">
+              <span class="px-3.5 py-1.5 rounded-full bg-black/10 text-stone-700 text-xs font-bold">
+                따뜻한 첫 인사를 건네보세요 💛
+              </span>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = room.messages.map(msg => {
+          const isMe = me && msg.senderId === me.id;
+          const sender = getMemberById(msg.senderId);
+          const timeStr = formatTime(msg.ts);
+
+          let contentHtml = '';
+          if (msg.type === 'image') {
+            contentHtml = `
+              <button type="button" data-img-src="${msg.imageUrl}" data-img-caption="${escapeHtml(msg.text || '채팅 사진')}"
+                class="chat-img-btn block overflow-hidden rounded-2xl border border-black/10 shadow-sm max-w-[210px]">
+                <img src="${msg.imageUrl}" alt="채팅 사진" class="w-full h-auto max-h-60 object-cover block" />
+              </button>
+            `;
+          } else if (msg.type === 'call') {
+            contentHtml = `
+              <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-amber-200 w-52 space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-lg">📹</span>
+                  <div>
+                    <p class="text-xs font-extrabold text-stone-900">영상통화 초대</p>
+                    <p class="text-[11px] text-stone-500">오키도키 앱 내 통화</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-join-call w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold transition">
+                  영상통화 참여하기
+                </button>
+              </div>
+            `;
+          } else {
+            contentHtml = `
+              <div class="${isMe ? 'bubble-me' : 'bubble-other'} px-3.5 py-2 text-[13.5px] leading-relaxed shadow-sm break-words max-w-[240px]">
+                ${escapeHtml(msg.text)}
+              </div>
+            `;
+          }
+
+          if (isMe) {
+            return `
+              <div class="flex items-end justify-end gap-1.5">
+                <span class="text-[10px] text-stone-600/80 mb-0.5 shrink-0">${timeStr}</span>
+                ${contentHtml}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="flex items-start gap-2">
+              <button type="button" data-member-id="${msg.senderId}" class="chat-avatar-btn shrink-0 mt-0.5">
+                ${renderAvatarHtml(sender, 'w-9 h-9 text-lg')}
+              </button>
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold text-stone-700 mb-1">${escapeHtml(sender ? sender.name : '가족')}</p>
+                <div class="flex items-end gap-1.5">
+                  ${contentHtml}
+                  <span class="text-[10px] text-stone-600/80 mb-0.5 shrink-0">${timeStr}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Bind interactive items inside messages
+        container.querySelectorAll('.chat-avatar-bt
